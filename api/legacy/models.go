@@ -1,9 +1,15 @@
 package legacy
 
+import (
+	"errors"
+
+	"hands/internal/web"
+)
+
 // FingerPoseRequest 手指姿态设置请求
 type FingerPoseRequest struct {
 	Interface string `json:"interface,omitempty"`
-	Pose      []byte `json:"pose" binding:"required,len=6"`
+	Pose      []byte `json:"pose"`
 	HandType  string `json:"handType,omitempty"` // 新增：手型类型
 	HandId    uint32 `json:"handId,omitempty"`   // 新增：CAN ID
 }
@@ -11,7 +17,7 @@ type FingerPoseRequest struct {
 // PalmPoseRequest 掌部姿态设置请求
 type PalmPoseRequest struct {
 	Interface string `json:"interface,omitempty"`
-	Pose      []byte `json:"pose" binding:"required,len=4"`
+	Pose      []byte `json:"pose"`
 	HandType  string `json:"handType,omitempty"` // 新增：手型类型
 	HandId    uint32 `json:"handId,omitempty"`   // 新增：CAN ID
 }
@@ -19,15 +25,56 @@ type PalmPoseRequest struct {
 // AnimationRequest 动画控制请求
 type AnimationRequest struct {
 	Interface string `json:"interface,omitempty"`
-	Type      string `json:"type" binding:"required,oneof=wave sway stop"`
-	Speed     int    `json:"speed" binding:"min=0,max=2000"`
+	Type      string `json:"type"`
+	Speed     int    `json:"speed"`
 	HandType  string `json:"handType,omitempty"` // 新增：手型类型
 	HandId    uint32 `json:"handId,omitempty"`   // 新增：CAN ID
 }
 
 // HandTypeRequest 手型设置请求
 type HandTypeRequest struct {
-	Interface string `json:"interface" binding:"required"`
-	HandType  string `json:"handType" binding:"required,oneof=left right"`
-	HandId    uint32 `json:"handId" binding:"required"`
+	Interface string `json:"interface"`
+	HandType  string `json:"handType"`
+	HandId    uint32 `json:"handId"`
+}
+
+func (v FingerPoseRequest) Validate() error {
+	return web.ValidatePose("FingerPoseRequest", v.Pose, 6)
+}
+
+func (v PalmPoseRequest) Validate() error {
+	return web.ValidatePose("PalmPoseRequest", v.Pose, 4)
+}
+
+func (v AnimationRequest) Validate() error {
+	var errs []error
+
+	if v.Type == "" {
+		errs = append(errs, web.FieldError("AnimationRequest", "Type", "required"))
+	} else if v.Type != "wave" && v.Type != "sway" && v.Type != "stop" {
+		errs = append(errs, web.FieldError("AnimationRequest", "Type", "oneof"))
+	}
+	if v.Speed < 0 {
+		errs = append(errs, web.FieldError("AnimationRequest", "Speed", "min"))
+	} else if v.Speed > 2000 {
+		errs = append(errs, web.FieldError("AnimationRequest", "Speed", "max"))
+	}
+	return errors.Join(errs...)
+}
+
+func (v HandTypeRequest) Validate() error {
+	var errs []error
+
+	if v.Interface == "" {
+		errs = append(errs, web.FieldError("HandTypeRequest", "Interface", "required"))
+	}
+	if v.HandType == "" {
+		errs = append(errs, web.FieldError("HandTypeRequest", "HandType", "required"))
+	} else if v.HandType != "left" && v.HandType != "right" {
+		errs = append(errs, web.FieldError("HandTypeRequest", "HandType", "oneof"))
+	}
+	if v.HandId == 0 {
+		errs = append(errs, web.FieldError("HandTypeRequest", "HandId", "required"))
+	}
+	return errors.Join(errs...)
 }

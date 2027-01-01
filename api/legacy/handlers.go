@@ -7,13 +7,12 @@ import (
 
 	"hands/config"
 	"hands/define"
-
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // handleHealth 健康检查处理函数
-func (s *LegacyServer) handleHealth(c *gin.Context) {
-	c.JSON(http.StatusOK, define.ApiResponse{
+func (s *LegacyServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status:  "success",
 		Message: "CAN Control Service is running",
 		Data: map[string]any{
@@ -26,20 +25,20 @@ func (s *LegacyServer) handleHealth(c *gin.Context) {
 }
 
 // handleInterfaces 获取可用接口列表处理函数
-func (s *LegacyServer) handleInterfaces(c *gin.Context) {
+func (s *LegacyServer) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	responseData := map[string]any{
 		"availableInterfaces": config.Config.AvailableInterfaces,
 		"defaultInterface":    config.Config.DefaultInterface,
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status: "success",
 		Data:   responseData,
 	})
 }
 
 // handleHandConfigs 获取手型配置处理函数
-func (s *LegacyServer) handleHandConfigs(c *gin.Context) {
+func (s *LegacyServer) handleHandConfigs(w http.ResponseWriter, r *http.Request) {
 	allHandConfigs := s.mapper.GetAllHandConfigs()
 
 	result := make(map[string]any)
@@ -58,17 +57,17 @@ func (s *LegacyServer) handleHandConfigs(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status: "success",
 		Data:   result,
 	})
 }
 
 // handleHandType 手型设置处理函数
-func (s *LegacyServer) handleHandType(c *gin.Context) {
+func (s *LegacyServer) handleHandType(w http.ResponseWriter, r *http.Request) {
 	var req HandTypeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的手型设置请求：" + err.Error(),
 		})
@@ -77,7 +76,7 @@ func (s *LegacyServer) handleHandType(c *gin.Context) {
 
 	// 验证接口
 	if !s.mapper.IsValidInterface(req.Interface) {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", req.Interface, config.Config.AvailableInterfaces),
 		})
@@ -93,7 +92,7 @@ func (s *LegacyServer) handleHandType(c *gin.Context) {
 
 	// 设置手型配置
 	if err := s.mapper.SetHandConfig(req.Interface, req.HandType, req.HandId); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "设置手型失败：" + err.Error(),
 		})
@@ -105,7 +104,7 @@ func (s *LegacyServer) handleHandType(c *gin.Context) {
 		handTypeName = "左手"
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status:  "success",
 		Message: fmt.Sprintf("接口 %s 手型已设置为%s (0x%X)", req.Interface, handTypeName, req.HandId),
 		Data: map[string]any{
@@ -117,10 +116,10 @@ func (s *LegacyServer) handleHandType(c *gin.Context) {
 }
 
 // handleFingers 手指姿态处理函数
-func (s *LegacyServer) handleFingers(c *gin.Context) {
+func (s *LegacyServer) handleFingers(w http.ResponseWriter, r *http.Request) {
 	var req FingerPoseRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的手指姿态数据：" + err.Error(),
 		})
@@ -130,7 +129,7 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 	// 验证每个值是否在范围内
 	for _, v := range req.Pose {
 		if v < 0 || v > 255 {
-			c.JSON(http.StatusBadRequest, define.ApiResponse{
+			web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 				Status: "error",
 				Error:  "手指姿态值必须在 0-255 范围内",
 			})
@@ -145,7 +144,7 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 
 	// 验证接口
 	if !s.mapper.IsValidInterface(req.Interface) {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", req.Interface, config.Config.AvailableInterfaces),
 		})
@@ -155,7 +154,7 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 	// 获取对应的设备
 	dev, err := s.mapper.GetDeviceForInterface(req.Interface)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "获取设备失败：" + err.Error(),
 		})
@@ -164,7 +163,7 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 
 	// 停止当前动画
 	if err := s.mapper.StopAllAnimations(req.Interface); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "停止动画失败：" + err.Error(),
 		})
@@ -173,14 +172,14 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 
 	// 设置手指姿态
 	if err := dev.SetFingerPose(req.Pose); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "发送手指姿态失败：" + err.Error(),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status:  "success",
 		Message: "手指姿态指令发送成功",
 		Data:    map[string]any{"interface": req.Interface, "pose": req.Pose},
@@ -188,10 +187,10 @@ func (s *LegacyServer) handleFingers(c *gin.Context) {
 }
 
 // handlePalm 掌部姿态处理函数
-func (s *LegacyServer) handlePalm(c *gin.Context) {
+func (s *LegacyServer) handlePalm(w http.ResponseWriter, r *http.Request) {
 	var req PalmPoseRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的掌部姿态数据：" + err.Error(),
 		})
@@ -201,7 +200,7 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 	// 验证每个值是否在范围内
 	for _, v := range req.Pose {
 		if v < 0 || v > 255 {
-			c.JSON(http.StatusBadRequest, define.ApiResponse{
+			web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 				Status: "error",
 				Error:  "掌部姿态值必须在 0-255 范围内",
 			})
@@ -216,7 +215,7 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 
 	// 验证接口
 	if !s.mapper.IsValidInterface(req.Interface) {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", req.Interface, config.Config.AvailableInterfaces),
 		})
@@ -226,7 +225,7 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 	// 获取对应的设备
 	dev, err := s.mapper.GetDeviceForInterface(req.Interface)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "获取设备失败：" + err.Error(),
 		})
@@ -235,7 +234,7 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 
 	// 停止当前动画
 	if err := s.mapper.StopAllAnimations(req.Interface); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "停止动画失败：" + err.Error(),
 		})
@@ -244,14 +243,14 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 
 	// 设置掌部姿态
 	if err := dev.SetPalmPose(req.Pose); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "发送掌部姿态失败：" + err.Error(),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status:  "success",
 		Message: "掌部姿态指令发送成功",
 		Data:    map[string]any{"interface": req.Interface, "pose": req.Pose},
@@ -259,12 +258,12 @@ func (s *LegacyServer) handlePalm(c *gin.Context) {
 }
 
 // handlePreset 预设姿势处理函数
-func (s *LegacyServer) handlePreset(c *gin.Context) {
-	pose := c.Param("pose")
+func (s *LegacyServer) handlePreset(w http.ResponseWriter, r *http.Request) {
+	pose := r.PathValue("pose")
 
 	// 从查询参数获取接口名称和手型
-	ifName := c.Query("interface")
-	// handType := c.Query("handType") // TODO: 旧版 API 中声明但未使用，先放着，等 reivew 时候看看
+	ifName := r.URL.Query().Get("interface")
+	// handType := r.URL.Query().Get("handType") // TODO: 旧版 API 中声明但未使用，先放着，等 reivew 时候看看
 
 	if ifName == "" {
 		ifName = config.Config.DefaultInterface
@@ -272,7 +271,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 
 	// 验证接口
 	if !s.mapper.IsValidInterface(ifName) {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", ifName, config.Config.AvailableInterfaces),
 		})
@@ -282,7 +281,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 	// 获取对应的设备
 	dev, err := s.mapper.GetDeviceForInterface(ifName)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "获取设备失败：" + err.Error(),
 		})
@@ -291,7 +290,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 
 	// 停止当前动画
 	if err := s.mapper.StopAllAnimations(ifName); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "停止动画失败：" + err.Error(),
 		})
@@ -301,7 +300,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 	// 获取预设姿势详细信息（用于返回具体参数）
 	presetDetails, exists := dev.GetPresetDetails(pose)
 	if !exists {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的预设姿势",
 		})
@@ -310,7 +309,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 
 	// 使用设备的预设姿势方法
 	if err := dev.ExecutePreset(pose); err != nil {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的预设姿势",
 		})
@@ -324,7 +323,7 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 		message = fmt.Sprintf("已设置%s", description)
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status:  "success",
 		Message: message,
 		Data:    map[string]any{"interface": ifName, "pose": presetDetails.FingerPose},
@@ -332,10 +331,10 @@ func (s *LegacyServer) handlePreset(c *gin.Context) {
 }
 
 // handleAnimation 动画控制处理函数
-func (s *LegacyServer) handleAnimation(c *gin.Context) {
+func (s *LegacyServer) handleAnimation(w http.ResponseWriter, r *http.Request) {
 	var req AnimationRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的动画请求：" + err.Error(),
 		})
@@ -349,7 +348,7 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 
 	// 验证接口
 	if !s.mapper.IsValidInterface(req.Interface) {
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", req.Interface, config.Config.AvailableInterfaces),
 		})
@@ -359,7 +358,7 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 	// 获取对应的设备
 	dev, err := s.mapper.GetDeviceForInterface(req.Interface)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "获取设备失败：" + err.Error(),
 		})
@@ -371,7 +370,7 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 
 	// 停止当前动画
 	if err := s.mapper.StopAllAnimations(req.Interface); err != nil {
-		c.JSON(http.StatusInternalServerError, define.ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 			Status: "error",
 			Error:  "停止动画失败：" + err.Error(),
 		})
@@ -380,7 +379,7 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 
 	// 如果是停止命令，直接返回
 	if req.Type == "stop" {
-		c.JSON(http.StatusOK, define.ApiResponse{
+		web.JSON(w, http.StatusOK, define.ApiResponse{
 			Status:  "success",
 			Message: fmt.Sprintf("%s 动画已停止", req.Interface),
 		})
@@ -396,32 +395,32 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 	switch req.Type {
 	case "wave":
 		if err := animEngine.Start("wave", req.Speed); err != nil {
-			c.JSON(http.StatusInternalServerError, define.ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("启动波浪动画失败：%v", err),
 			})
 			return
 		}
-		c.JSON(http.StatusOK, define.ApiResponse{
+		web.JSON(w, http.StatusOK, define.ApiResponse{
 			Status:  "success",
 			Message: fmt.Sprintf("%s 波浪动画已启动", req.Interface),
 			Data:    map[string]any{"interface": req.Interface, "speed": req.Speed},
 		})
 	case "sway":
 		if err := animEngine.Start("sway", req.Speed); err != nil {
-			c.JSON(http.StatusInternalServerError, define.ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("启动横向摆动动画失败：%v", err),
 			})
 			return
 		}
-		c.JSON(http.StatusOK, define.ApiResponse{
+		web.JSON(w, http.StatusOK, define.ApiResponse{
 			Status:  "success",
 			Message: fmt.Sprintf("%s 横向摆动动画已启动", req.Interface),
 			Data:    map[string]any{"interface": req.Interface, "speed": req.Speed},
 		})
 	default:
-		c.JSON(http.StatusBadRequest, define.ApiResponse{
+		web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 			Status: "error",
 			Error:  "无效的动画类型",
 		})
@@ -429,14 +428,14 @@ func (s *LegacyServer) handleAnimation(c *gin.Context) {
 }
 
 // handleSensors 获取传感器数据处理函数
-func (s *LegacyServer) handleSensors(c *gin.Context) {
+func (s *LegacyServer) handleSensors(w http.ResponseWriter, r *http.Request) {
 	// 从查询参数获取接口名称
-	ifName := c.Query("interface")
+	ifName := r.URL.Query().Get("interface")
 
 	if ifName != "" {
 		// 验证接口
 		if !s.mapper.IsValidInterface(ifName) {
-			c.JSON(http.StatusBadRequest, define.ApiResponse{
+			web.JSON(w, http.StatusBadRequest, define.ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("无效的接口 %s，可用接口: %v", ifName, config.Config.AvailableInterfaces),
 			})
@@ -446,7 +445,7 @@ func (s *LegacyServer) handleSensors(c *gin.Context) {
 		// 获取对应的设备
 		dev, err := s.mapper.GetDeviceForInterface(ifName)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, define.ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 				Status: "error",
 				Error:  "获取设备失败：" + err.Error(),
 			})
@@ -455,13 +454,13 @@ func (s *LegacyServer) handleSensors(c *gin.Context) {
 
 		sensorData, err := dev.ReadSensorData()
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, define.ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, define.ApiResponse{
 				Status: "error",
 				Error:  "获取传感器数据失败：" + err.Error(),
 			})
 		}
 
-		c.JSON(http.StatusOK, define.ApiResponse{
+		web.JSON(w, http.StatusOK, define.ApiResponse{
 			Status: "success",
 			Data:   sensorData.Values(),
 		})
@@ -486,7 +485,7 @@ func (s *LegacyServer) handleSensors(c *gin.Context) {
 			allSensorData[ifName] = sensorData.Values()
 		}
 
-		c.JSON(http.StatusOK, define.ApiResponse{
+		web.JSON(w, http.StatusOK, define.ApiResponse{
 			Status: "success",
 			Data:   allSensorData,
 		})
@@ -494,7 +493,7 @@ func (s *LegacyServer) handleSensors(c *gin.Context) {
 }
 
 // handleStatus 系统状态处理函数
-func (s *LegacyServer) handleStatus(c *gin.Context) {
+func (s *LegacyServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	// 构建动画状态
 	animationStatus := make(map[string]bool)
 
@@ -556,7 +555,7 @@ func (s *LegacyServer) handleStatus(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, define.ApiResponse{
+	web.JSON(w, http.StatusOK, define.ApiResponse{
 		Status: "success",
 		Data: map[string]any{
 			"interfaces":          interfaceStatuses,

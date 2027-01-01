@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // handleSetFingerPose 设置手指姿态
-func (s *Server) handleSetFingerPose(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleSetFingerPose(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	var req FingerPoseRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  "无效的手指姿态数据：" + err.Error(),
 		})
@@ -23,7 +23,7 @@ func (s *Server) handleSetFingerPose(c *gin.Context) {
 	// 验证每个值是否在范围内
 	for _, v := range req.Pose {
 		if v > 255 {
-			c.JSON(http.StatusBadRequest, ApiResponse{
+			web.JSON(w, http.StatusBadRequest, ApiResponse{
 				Status: "error",
 				Error:  "手指姿态值必须在 0-255 范围内",
 			})
@@ -34,7 +34,7 @@ func (s *Server) handleSetFingerPose(c *gin.Context) {
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -45,7 +45,7 @@ func (s *Server) handleSetFingerPose(c *gin.Context) {
 	animEngine := dev.GetAnimationEngine()
 	if animEngine.IsRunning() {
 		if err := animEngine.Stop(); err != nil {
-			c.JSON(http.StatusInternalServerError, ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("停止动画失败：%v", err),
 			})
@@ -55,14 +55,14 @@ func (s *Server) handleSetFingerPose(c *gin.Context) {
 
 	// 设置手指姿态
 	if err := dev.SetFingerPose(req.Pose); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  "发送手指姿态失败：" + err.Error(),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: "手指姿态指令发送成功",
 		Data: map[string]any{
@@ -73,12 +73,12 @@ func (s *Server) handleSetFingerPose(c *gin.Context) {
 }
 
 // handleSetPalmPose 设置手掌姿态
-func (s *Server) handleSetPalmPose(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleSetPalmPose(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	var req PalmPoseRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  "无效的掌部姿态数据：" + err.Error(),
 		})
@@ -88,7 +88,7 @@ func (s *Server) handleSetPalmPose(c *gin.Context) {
 	// 验证每个值是否在范围内
 	for _, v := range req.Pose {
 		if v > 255 {
-			c.JSON(http.StatusBadRequest, ApiResponse{
+			web.JSON(w, http.StatusBadRequest, ApiResponse{
 				Status: "error",
 				Error:  "掌部姿态值必须在 0-255 范围内",
 			})
@@ -99,7 +99,7 @@ func (s *Server) handleSetPalmPose(c *gin.Context) {
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -110,7 +110,7 @@ func (s *Server) handleSetPalmPose(c *gin.Context) {
 	animEngine := dev.GetAnimationEngine()
 	if animEngine.IsRunning() {
 		if err := animEngine.Stop(); err != nil {
-			c.JSON(http.StatusInternalServerError, ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("停止动画失败：%v", err),
 			})
@@ -120,14 +120,14 @@ func (s *Server) handleSetPalmPose(c *gin.Context) {
 
 	// 设置手掌姿态
 	if err := dev.SetPalmPose(req.Pose); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  "发送掌部姿态失败：" + err.Error(),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: "掌部姿态指令发送成功",
 		Data: map[string]any{
@@ -138,14 +138,14 @@ func (s *Server) handleSetPalmPose(c *gin.Context) {
 }
 
 // handleSetPresetPose 设置预设姿势
-func (s *Server) handleSetPresetPose(c *gin.Context) {
-	deviceId := c.Param("deviceId")
-	pose := c.Param("pose")
+func (s *Server) handleSetPresetPose(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
+	pose := r.PathValue("pose")
 
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -156,7 +156,7 @@ func (s *Server) handleSetPresetPose(c *gin.Context) {
 	animEngine := dev.GetAnimationEngine()
 	if animEngine.IsRunning() {
 		if err := animEngine.Stop(); err != nil {
-			c.JSON(http.StatusInternalServerError, ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("停止动画失败：%v", err),
 			})
@@ -166,7 +166,7 @@ func (s *Server) handleSetPresetPose(c *gin.Context) {
 
 	// 使用设备的预设姿势方法
 	if err := dev.ExecutePreset(pose); err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("执行预设姿势失败: %v", err),
 		})
@@ -180,7 +180,7 @@ func (s *Server) handleSetPresetPose(c *gin.Context) {
 		message = fmt.Sprintf("已设置%s", description)
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: message,
 		Data: map[string]any{
@@ -192,13 +192,13 @@ func (s *Server) handleSetPresetPose(c *gin.Context) {
 }
 
 // handleResetPose 重置姿态
-func (s *Server) handleResetPose(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleResetPose(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -209,7 +209,7 @@ func (s *Server) handleResetPose(c *gin.Context) {
 	animEngine := dev.GetAnimationEngine()
 	if animEngine.IsRunning() {
 		if err := animEngine.Stop(); err != nil {
-			c.JSON(http.StatusInternalServerError, ApiResponse{
+			web.JSON(w, http.StatusInternalServerError, ApiResponse{
 				Status: "error",
 				Error:  fmt.Sprintf("停止动画失败：%v", err),
 			})
@@ -219,14 +219,14 @@ func (s *Server) handleResetPose(c *gin.Context) {
 
 	// 重置姿态
 	if err := dev.ResetPose(); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  "重置姿态失败：" + err.Error(),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: fmt.Sprintf("设备 %s 已重置到默认姿态", deviceId),
 		Data: map[string]any{
@@ -236,12 +236,12 @@ func (s *Server) handleResetPose(c *gin.Context) {
 }
 
 // handleGetPresetPose 获取设备支持的预设姿势列表
-func (s *Server) handleGetPresetPose(c *gin.Context) {
-	deviceID := c.Param("deviceId")
+func (s *Server) handleGetPresetPose(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.PathValue("deviceId")
 
 	device, err := s.deviceManager.GetDevice(deviceID)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceID),
 		})
@@ -261,7 +261,7 @@ func (s *Server) handleGetPresetPose(c *gin.Context) {
 		})
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: "获取设备支持的预设姿势列表成功",
 		Data: map[string]any{

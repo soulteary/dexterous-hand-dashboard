@@ -6,12 +6,11 @@ import (
 
 	"hands/define"
 	"hands/device"
-
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // handleGetDevices 获取所有设备列表
-func (s *Server) handleGetDevices(c *gin.Context) {
+func (s *Server) handleGetDevices(w http.ResponseWriter, r *http.Request) {
 	devices := s.deviceManager.GetAllDevices()
 
 	deviceInfos := make([]DeviceInfo, 0, len(devices))
@@ -41,17 +40,17 @@ func (s *Server) handleGetDevices(c *gin.Context) {
 		Total:   len(deviceInfos),
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   response,
 	})
 }
 
 // handleCreateDevice 创建新设备
-func (s *Server) handleCreateDevice(c *gin.Context) {
+func (s *Server) handleCreateDevice(w http.ResponseWriter, r *http.Request) {
 	var req DeviceCreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  "无效的设备创建请求：" + err.Error(),
 		})
@@ -60,7 +59,7 @@ func (s *Server) handleCreateDevice(c *gin.Context) {
 
 	// 检查设备是否已存在
 	if _, err := s.deviceManager.GetDevice(req.ID); err == nil {
-		c.JSON(http.StatusConflict, ApiResponse{
+		web.JSON(w, http.StatusConflict, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 已存在", req.ID),
 		})
@@ -82,7 +81,7 @@ func (s *Server) handleCreateDevice(c *gin.Context) {
 	// 创建设备实例
 	dev, err := device.CreateDevice(req.Model, config)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("创建设备失败：%v", err),
 		})
@@ -91,7 +90,7 @@ func (s *Server) handleCreateDevice(c *gin.Context) {
 
 	// 注册设备到管理器
 	if err := s.deviceManager.RegisterDevice(dev); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("注册设备失败：%v", err),
 		})
@@ -116,7 +115,7 @@ func (s *Server) handleCreateDevice(c *gin.Context) {
 		Status:   status,
 	}
 
-	c.JSON(http.StatusCreated, ApiResponse{
+	web.JSON(w, http.StatusCreated, ApiResponse{
 		Status:  "success",
 		Message: fmt.Sprintf("设备 %s 创建成功", req.ID),
 		Data:    deviceInfo,
@@ -124,12 +123,12 @@ func (s *Server) handleCreateDevice(c *gin.Context) {
 }
 
 // handleGetDevice 获取设备详情
-func (s *Server) handleGetDevice(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleGetDevice(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -153,20 +152,20 @@ func (s *Server) handleGetDevice(c *gin.Context) {
 		Status:   status,
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   deviceInfo,
 	})
 }
 
 // handleDeleteDevice 删除设备
-func (s *Server) handleDeleteDevice(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleDeleteDevice(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	// 检查设备是否存在
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -184,26 +183,26 @@ func (s *Server) handleDeleteDevice(c *gin.Context) {
 
 	// 从管理器中移除设备
 	if err := s.deviceManager.RemoveDevice(deviceId); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("删除设备失败：%v", err),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: fmt.Sprintf("设备 %s 已删除", deviceId),
 	})
 }
 
 // handleSetHandType 设置设备手型
-func (s *Server) handleSetHandType(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleSetHandType(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	var req HandTypeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+	if err := web.Decode(r, &req); err != nil {
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  "无效的手型设置请求：" + err.Error(),
 		})
@@ -213,7 +212,7 @@ func (s *Server) handleSetHandType(c *gin.Context) {
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -224,7 +223,7 @@ func (s *Server) handleSetHandType(c *gin.Context) {
 	var handType define.HandType
 	handType = define.HandTypeFromString(req.HandType)
 	if handType == define.HAND_TYPE_UNKNOWN {
-		c.JSON(http.StatusBadRequest, ApiResponse{
+		web.JSON(w, http.StatusBadRequest, ApiResponse{
 			Status: "error",
 			Error:  "无效的手型，必须是 'left' 或 'right'",
 		})
@@ -233,14 +232,14 @@ func (s *Server) handleSetHandType(c *gin.Context) {
 
 	// 设置手型
 	if err := dev.SetHandType(handType); err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设置手型失败：%v", err),
 		})
 		return
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status:  "success",
 		Message: fmt.Sprintf("设备 %s 手型已设置为 %s", deviceId, req.HandType),
 		Data: map[string]any{

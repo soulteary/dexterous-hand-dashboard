@@ -5,12 +5,11 @@ import (
 	"time"
 
 	"hands/device"
-
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // handleGetSupportedModels 获取支持的设备型号
-func (s *Server) handleGetSupportedModels(c *gin.Context) {
+func (s *Server) handleGetSupportedModels(w http.ResponseWriter, r *http.Request) {
 	// 获取支持的设备型号列表
 	models := device.GetSupportedModels()
 
@@ -19,14 +18,14 @@ func (s *Server) handleGetSupportedModels(c *gin.Context) {
 		Total:  len(models),
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   response,
 	})
 }
 
 // handleGetSystemStatus 获取系统状态
-func (s *Server) handleGetSystemStatus(c *gin.Context) {
+func (s *Server) handleGetSystemStatus(w http.ResponseWriter, r *http.Request) {
 	// 获取所有设备
 	devices := s.deviceManager.GetAllDevices()
 
@@ -74,14 +73,14 @@ func (s *Server) handleGetSystemStatus(c *gin.Context) {
 		Uptime:          uptime,
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   response,
 	})
 }
 
 // handleHealthCheck 健康检查
-func (s *Server) handleHealthCheck(c *gin.Context) {
+func (s *Server) handleHealthCheck(w http.ResponseWriter, r *http.Request) {
 	// 执行基本的健康检查
 	status := "healthy"
 
@@ -107,7 +106,7 @@ func (s *Server) handleHealthCheck(c *gin.Context) {
 		httpStatus = http.StatusServiceUnavailable
 	}
 
-	c.JSON(httpStatus, ApiResponse{
+	web.JSON(w, httpStatus, ApiResponse{
 		Status: "success",
 		Data:   response,
 	})

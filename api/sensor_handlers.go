@@ -5,18 +5,17 @@ import (
 	"net/http"
 
 	"hands/device"
-
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // handleGetSensors 获取所有传感器数据
-func (s *Server) handleGetSensors(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleGetSensors(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -25,26 +24,26 @@ func (s *Server) handleGetSensors(c *gin.Context) {
 
 	sensorData, err := dev.ReadSensorData()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("读取传感器数据失败：%v", err),
 		})
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   sensorData.Values(),
 	})
 }
 
 // handleGetDeviceStatus 获取设备状态
-func (s *Server) handleGetDeviceStatus(c *gin.Context) {
-	deviceId := c.Param("deviceId")
+func (s *Server) handleGetDeviceStatus(w http.ResponseWriter, r *http.Request) {
+	deviceId := r.PathValue("deviceId")
 
 	// 获取设备
 	dev, err := s.deviceManager.GetDevice(deviceId)
 	if err != nil {
-		c.JSON(http.StatusNotFound, ApiResponse{
+		web.JSON(w, http.StatusNotFound, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("设备 %s 不存在", deviceId),
 		})
@@ -54,7 +53,7 @@ func (s *Server) handleGetDeviceStatus(c *gin.Context) {
 	// 获取设备状态
 	status, err := dev.GetStatus()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, ApiResponse{
+		web.JSON(w, http.StatusInternalServerError, ApiResponse{
 			Status: "error",
 			Error:  fmt.Sprintf("获取设备状态失败：%v", err),
 		})
@@ -86,7 +85,7 @@ func (s *Server) handleGetDeviceStatus(c *gin.Context) {
 		"lastUpdate":  status.LastUpdate,
 	}
 
-	c.JSON(http.StatusOK, ApiResponse{
+	web.JSON(w, http.StatusOK, ApiResponse{
 		Status: "success",
 		Data:   extendedStatus,
 	})

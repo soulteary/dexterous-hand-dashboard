@@ -2,18 +2,17 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"net/http"
+	"os"
+
 	"hands/api"
 	"hands/api/legacy"
 	"hands/cli"
 	"hands/config"
 	"hands/device"
 	"hands/device/models"
-	"log"
-	"os"
-	"time"
-
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
+	"hands/internal/web"
 )
 
 // 初始化服务
@@ -78,32 +77,19 @@ func main() {
 	// 初始化服务
 	initService()
 
-	// 设置 Gin 模式
-	gin.SetMode(gin.ReleaseMode)
-
-	// 创建 Gin 引擎
-	r := gin.Default()
-
-	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"}, // 允许的域，*表示允许所有
-		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Length", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
-	}))
+	mux := http.NewServeMux()
 
 	models.RegisterDeviceTypes()
 
 	deviceManager := device.NewDeviceManager()
 
 	// 设置 API 路由
-	api.NewServer(deviceManager).SetupRoutes(r)
+	api.NewServer(deviceManager).SetupRoutes(mux)
 	legacyServer, err := legacy.NewLegacyServer(deviceManager)
 	if err != nil {
 		log.Fatalf("❌ 初始化旧版 API 失败: %v", err)
 	}
-	legacyServer.SetupRoutes(r)
+	legacyServer.SetupRoutes(mux)
 
 	// 启动服务器
 	log.Printf("🌐 CAN 控制服务运行在 http://localhost:%s", config.Config.WebPort)
@@ -112,7 +98,7 @@ func main() {
 	log.Printf("🔌 可用接口: %v", config.Config.AvailableInterfaces)
 	log.Printf("🤖 支持左右手动态配置")
 
-	if err := r.Run(":" + config.Config.WebPort); err != nil {
+	if err := http.ListenAndServe(":"+config.Config.WebPort, web.Handler(mux)); err != nil {
 		log.Fatalf("❌ 服务启动失败: %v", err)
 	}
 }
